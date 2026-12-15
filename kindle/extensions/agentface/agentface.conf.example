@@ -10,6 +10,8 @@ TOKEN=
 SHOW_TOKEN=1
 
 # 面板解析度。0 = 自動偵測。偵測不對時手動填：
+#   Paperwhite 3 / Voyage (第 7 代) 1072 x 1448
+#   Kindle 基本款 2014 (第 7 代 KT2)  600 x 800
 #   Paperwhite 6 (2024, PW6)      1264 x 1680
 #   Kindle 2024 基本款 (KT6, 6")  1072 x 1448
 #   Paperwhite 2 (第 6 代, PW2)    758 x 1024

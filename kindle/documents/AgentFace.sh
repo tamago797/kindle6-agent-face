@@ -1,4 +1,6 @@
 #!/bin/sh
+# Name: Agent Face
+# Author: kindle6-agent-face
 # Agent Face launcher for modern jailbreaks (scriptlet / sh_integration):
 # copy this file into the Kindle's documents/ folder and it appears as a
 # book; tapping it starts the Wi-Fi face server.
