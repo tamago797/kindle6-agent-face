@@ -75,6 +75,19 @@ if [ "$PREVENT_SCREENSAVER" = "1" ]; then
     lipc-set-prop com.lab126.powerd preventScreenSaver 1 2>/dev/null
 fi
 
+# Kindle's iptables drops inbound Wi-Fi connections by default; open our
+# port (best effort: needs root, which KUAL/scriptlets have). stop.sh
+# removes the rule again.
+if command -v iptables >/dev/null 2>&1; then
+    if iptables -C INPUT -p tcp --dport "$PORT" -j ACCEPT 2>/dev/null; then
+        log "iptables: port $PORT already open"
+    elif iptables -I INPUT -p tcp --dport "$PORT" -j ACCEPT 2>/dev/null; then
+        log "iptables: opened port $PORT"
+    else
+        log "WARNING: iptables failed to open port $PORT (Wi-Fi control may not connect)"
+    fi
+fi
+
 RESTORE_CMD=""
 if [ "$STOP_FRAMEWORK" = "1" ] && [ -x /etc/init.d/framework ]; then
     RESTORE_CMD="/etc/init.d/framework start; lipc-set-prop com.lab126.powerd preventScreenSaver 0"

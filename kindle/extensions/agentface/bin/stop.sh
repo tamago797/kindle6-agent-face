@@ -26,6 +26,10 @@ if [ -f "$PIDFILE" ]; then
     fi
     rm -f "$PIDFILE"
 fi
+# Close the firewall port start.sh opened.
+if command -v iptables >/dev/null 2>&1; then
+    iptables -D INPUT -p tcp --dport "$PORT" -j ACCEPT 2>/dev/null
+fi
 lipc-set-prop com.lab126.powerd preventScreenSaver 0 2>/dev/null
 if [ -x /etc/init.d/framework ]; then
     /etc/init.d/framework start >> "$LOG" 2>&1
