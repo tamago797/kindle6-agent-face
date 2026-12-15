@@ -122,6 +122,28 @@ Claude Code（本機 hooks）───────────────┼─
 4. 停止：KUAL → Agent Face → Stop，或點 `AgentFace-Stop`，
    或 `python3 client/kindle_face.py --exit`；Kindle 介面會自動恢復。
 
+### USB 連線控制（不用 Wi-Fi）
+第 7 代 Kindle 用 USB 接電腦會變成一個名為 `Kindle` 的磁碟。
+Agent Face 執行中時，把指令檔丟進磁碟就能控制表情：
+
+```sh
+python3 client/kindle_usb_face.py muse working "via usb"
+python3 client/kindle_usb_face.py claude-code thinking
+python3 client/kindle_usb_face.py --text "HELLO" "usb text screen"
+# 找不到磁碟時手動指定：--kindle-dir /media/joshr/Kindle
+```
+
+原理：腳本在磁碟的 `extensions/agentface/` 寫入 `command.json`，
+daemon 每 2 秒檢查一次，套用表情後刪掉指令檔並寫回
+`command-result.json`。也可以自己寫檔案，格式：
+`{"agent":"muse","state":"working","message":"hi"}` 或純文字
+`muse working hi`。
+
+注意：USB 掛載期間 Kindle 顯示 USB 畫面，**表情通常在退出/卸載
+磁碟後約 2 秒才會變**（vfat 快取也可能讓 Kindle 晚一點才看到檔案）。
+若裝了 USBNetwork 並啟用，同一套 HTTP API 也能直接走 USB 網路
+（畫面會多顯示 `USB 192.168.15.244:8765` 之類的位址）。
+
 ### 步驟 5：自動化
 - Claude Code：[integrations/claude-code](integrations/claude-code/README.md)（hooks 自動換表情）
 - Muse：[integrations/muse](integrations/muse/README.md)（relay + Tailscale）

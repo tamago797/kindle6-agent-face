@@ -58,3 +58,17 @@ Daemon 結束前會執行 restore 指令（重啟 framework、解除防休眠）
 - 固定 API、無任意指令執行；token 以 constant-time 比較。
 - 只設計給自家 Wi-Fi / Tailscale 使用。**不要**做 port forwarding 到公網。
 - Muse 等雲端 agent 請透過家裡的 relay + Tailscale 連入（見 relay/）。
+
+## USB 指令檔（不用 Wi-Fi）
+Daemon 每 2 秒檢查 `extensions/agentface/command.json`
+（`AGENTFACE_COMMAND_FILE` 可改路徑）。Kindle 用 USB 接電腦變成磁碟後，
+把指令檔寫進去、退出磁碟，表情約 2 秒後套用，指令檔會被刪除並在
+同資料夾寫回 `command-result.json`。
+
+```json
+{"agent":"muse","state":"working","message":"via usb"}
+{"title":"HELLO","body":"text screen"}
+```
+也接受純文字一行：`muse working via usb`。
+電腦端工具：`client/kindle_usb_face.py`。裝了 USBNetwork 時，
+HTTP API 同樣可經 USB 網路介面（usb0）存取。

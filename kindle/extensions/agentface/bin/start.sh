@@ -66,6 +66,10 @@ fi
 IP="$(ip addr show wlan0 2>/dev/null | sed -n 's/.*inet \([0-9.]*\).*/\1/p' | head -1)"
 [ -z "$IP" ] && IP="$(ifconfig wlan0 2>/dev/null | sed -n 's/.*inet addr:\([0-9.]*\).*/\1/p' | head -1)"
 HELLO="READY ${IP:-NO-WIFI}:$PORT"
+# USBNetwork gadget interface (if installed/enabled): same HTTP API
+# is reachable over the USB cable at this address.
+USBIP="$(ip addr show usb0 2>/dev/null | sed -n 's/.*inet \([0-9.]*\).*/\1/p' | head -1)"
+[ -n "$USBIP" ] && HELLO="$HELLO USB $USBIP:$PORT"
 if [ "$GENERATED" = "1" ] && [ "$SHOW_TOKEN" = "1" ]; then
     HELLO="$HELLO TOKEN $TOKEN"
 fi
@@ -100,6 +104,7 @@ AGENTFACE_HEIGHT="$HEIGHT" \
 AGENTFACE_DISPLAY="$DISPLAY" \
 AGENTFACE_ANIMATE_SECONDS="$ANIMATE_SECONDS" \
 AGENTFACE_HELLO="$HELLO" \
+AGENTFACE_COMMAND_FILE="$EXT_DIR/command.json" \
 AGENTFACE_RESTORE_CMD="$RESTORE_CMD" \
     nohup "$BIN" >> "$LOG" 2>&1 &
 echo $! > "$PIDFILE"

@@ -28,7 +28,7 @@ import (
 	"github.com/tamago797/kindle6-agent-face/internal/face"
 )
 
-const Version = "1.0.0"
+const Version = "1.1.0"
 
 // Config is populated from AGENTFACE_* environment variables (set by
 // start.sh from agentface.conf) so the same binary works on every model.
@@ -43,6 +43,8 @@ type Config struct {
 	Hello         string        // first-screen message (IP / token hint)
 	RestoreCmd    string        // run on /exit, e.g. restart framework
 	TmpDir        string
+	CommandFile   string        // USB command file to poll; "" disables
+	CommandPoll   time.Duration // USB command poll interval, default 2s
 }
 
 func ConfigFromEnv() Config {
@@ -56,6 +58,13 @@ func ConfigFromEnv() Config {
 		RestoreCmd:   os.Getenv("AGENTFACE_RESTORE_CMD"),
 		TmpDir:       envOr("AGENTFACE_TMPDIR", os.TempDir()),
 		AnimateEvery: 6 * time.Second,
+		CommandFile:  envOr("AGENTFACE_COMMAND_FILE", "/mnt/us/extensions/agentface/command.json"),
+		CommandPoll:  2 * time.Second,
+	}
+	if v := os.Getenv("AGENTFACE_COMMAND_POLL_SECONDS"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 {
+			c.CommandPoll = time.Duration(n) * time.Second
+		}
 	}
 	c.Width, _ = strconv.Atoi(os.Getenv("AGENTFACE_WIDTH"))
 	c.Height, _ = strconv.Atoi(os.Getenv("AGENTFACE_HEIGHT"))
@@ -197,6 +206,10 @@ func (s *Server) Run() error {
 	s.paint(true)
 	if s.cfg.AnimateEvery > 0 {
 		go s.animateLoop()
+	}
+	if s.cfg.CommandFile != "" {
+		log.Printf("usb command file: %s (poll %s)", s.cfg.CommandFile, s.cfg.CommandPoll)
+		go s.commandLoop()
 	}
 	s.httpSrv = &http.Server{
 		Addr:              s.cfg.Addr,
