@@ -1,0 +1,1 @@
+{"items":[{"items":[{"action":"./bin/start.sh","exitmenu":true,"name":"Start Agent Face (Wi-Fi control)","priority":1},{"action":"./bin/stop.sh","exitmenu":true,"name":"Stop Agent Face (restore Kindle UI)","priority":2},{"action":"./bin/status.sh","exitmenu":false,"name":"Show status / IP / token","priority":3}],"name":"Agent Face","priority":0}]}

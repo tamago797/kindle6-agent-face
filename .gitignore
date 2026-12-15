@@ -1,0 +1,8 @@
+dist/
+kindle/extensions/agentface/bin/agentface-armv7
+kindle/extensions/agentface/bin/agentface-arm64
+kindle/extensions/agentface/agentface.conf
+kindle/extensions/agentface/token.txt
+kindle/extensions/agentface/agentface.log
+__pycache__/
+*.pyc
