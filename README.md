@@ -61,6 +61,9 @@ Claude Code（本機 hooks）───────────────┼─
    （放幾個大檔案即可），讓 OTA 更新下載不下來；越獄完成後再刪掉。
 
 ### 步驟 1：WinterBreak2 越獄（首選）
+> Kindle 接在 Raspberry Pi (Raspbian) 上時，可用本專案腳本自動做步驟 0 的填充
+> 與解壓：`./scripts/pi-stage.sh stage ~/wb2.zip`，越獄後
+> `./scripts/pi-stage.sh cleanup kindle-agent-face.zip` 清填充檔並安裝。
 1. 電腦下載官方 `wb2.zip`，USB 連接 Kindle，把內容解壓到 Kindle 磁碟**根目錄**
    （根目錄應出現 `winterbreak2` 資料夾）。
 2. 安全退出並拔線，關閉飛航模式，連上家裡 Wi-Fi。
