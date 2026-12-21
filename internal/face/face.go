@@ -87,7 +87,7 @@ func Render(o Options) *image.Gray {
 	img := image.NewGray(image.Rect(0, 0, w, h))
 	fillRect(img, 0, 0, w, h, White)
 
-	u := float64(w) / 100.0 // design unit: 1% of width
+	u := float64(minInt(w, h)) / 100.0 // design unit; min dimension so landscape keeps proportions
 	thick := maxInt(3, int(u*1.1))
 
 	// Frame border.
@@ -182,41 +182,49 @@ func Render(o Options) *image.Gray {
 		blush(img, cx+eyeDX+u*9, mouthY-u*3, u)
 	}
 
-	// State pill.
+	// Bottom stack, anchored to the bottom edge so portrait and
+	// landscape (rotated) both fit: pill, message, weather footer.
 	stateScale := maxInt(2, int(u*0.75))
 	stateText := strings.ToUpper(o.State)
 	pillW := TextWidth(stateText, stateScale) + int(u*8)
 	pillH := 7*stateScale + int(u*4)
-	pillX := (w - pillW) / 2
-	pillY := int(float64(h) * 0.715)
-	roundedRectOutline(img, pillX, pillY, pillW, pillH, pillH/2, maxInt(2, thick/2), Black)
-	DrawTextCentered(img, w/2, pillY+(pillH-7*stateScale)/2, stateScale, stateText, Black)
 
-	// Message (ASCII; use POST /image for CJK or rich text).
+	msgScale := maxInt(2, int(u*0.62))
+	var msgLines []string
 	if msg := strings.TrimSpace(o.Message); msg != "" {
-		msgScale := maxInt(2, int(u*0.62))
 		maxChars := (w - int(u*14)) / (6 * msgScale)
 		maxLines := 3
 		if len(o.Weather) > 0 {
-			maxLines = 2 // leave room for the weather footer
+			maxLines = 2
 		}
-		lines := WrapText(msg, maxChars, maxLines)
-		y := int(float64(h) * 0.80)
-		for _, ln := range lines {
-			DrawTextCentered(img, w/2, y, msgScale, ln, Black)
-			y += 10 * msgScale
-		}
+		msgLines = WrapText(msg, maxChars, maxLines)
 	}
 
-	// Weather footer (today / tomorrow).
+	wScale := maxInt(2, int(u*0.58))
+	bottom := h - inset - int(u*2)
+	weatherY := bottom - len(o.Weather)*10*wScale
+	sepY := weatherY - int(u*2)
+	cursor := sepY
+	if len(o.Weather) == 0 {
+		cursor = bottom
+	}
+	msgY := cursor - len(msgLines)*10*msgScale
+	if len(msgLines) > 0 {
+		cursor = msgY - int(u*2)
+	}
+	pillY := cursor - pillH
+	pillX := (w - pillW) / 2
+	roundedRectOutline(img, pillX, pillY, pillW, pillH, pillH/2, maxInt(2, thick/2), Black)
+	DrawTextCentered(img, w/2, pillY+(pillH-7*stateScale)/2, stateScale, stateText, Black)
+
+	for i, ln := range msgLines {
+		DrawTextCentered(img, w/2, msgY+i*10*msgScale, msgScale, ln, Black)
+	}
+
 	if len(o.Weather) > 0 {
-		sepY := int(float64(h) * 0.895)
 		line(img, float64(inset)+u*4, float64(sepY), float64(w-inset)-u*4, float64(sepY), maxInt(2, thick/2), Black)
-		wScale := maxInt(2, int(u*0.58))
-		y := int(float64(h) * 0.912)
-		for _, ln := range o.Weather {
-			DrawTextCentered(img, w/2, y, wScale, ln, Black)
-			y += 10 * wScale
+		for i, ln := range o.Weather {
+			DrawTextCentered(img, w/2, weatherY+i*10*wScale, wScale, ln, Black)
 		}
 	}
 	return img
@@ -380,6 +388,13 @@ func set(img *image.Gray, x, y int, c color.Gray) {
 	if image.Pt(x, y).In(img.Bounds()) {
 		img.SetGray(x, y, c)
 	}
+}
+
+func minInt(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
 }
 
 func maxInt(a, b int) int {

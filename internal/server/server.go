@@ -28,7 +28,7 @@ import (
 	"github.com/tamago797/kindle6-agent-face/internal/face"
 )
 
-const Version = "1.4.0"
+const Version = "1.4.1"
 
 // Config is populated from AGENTFACE_* environment variables (set by
 // start.sh from agentface.conf) so the same binary works on every model.
