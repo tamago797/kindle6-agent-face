@@ -121,7 +121,7 @@ Claude Code（本機 hooks）───────────────┼─
    或瀏覽器開 `http://192.168.1.50:8765/` 用圖形控制台。
 畫面下方會顯示今天/明天的氣象預報（Open-Meteo，每 30 分鐘更新，
    預設高雄，可在 agentface.conf 改 WEATHER_LAT/LON 或 WEATHER=0 關閉）。
-4. 旋轉：**連點畫面 4 下**順時針轉 90°，一直連點就依序轉四個方向。
+4. 旋轉：**向右劃**順時針轉 90°，一直向右劃就依序轉四個方向。
 5. 停止：**連點畫面 5 下**（3 秒內）即可結束並恢復 Kindle 介面；
    或 KUAL → Agent Face → Stop，或點 `AgentFace-Stop`，
    或 `python3 client/kindle_face.py --exit`；Kindle 介面會自動恢復。

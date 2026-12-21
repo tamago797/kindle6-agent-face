@@ -48,3 +48,18 @@ func TestIsTapEvent(t *testing.T) {
 		t.Fatal("ABS_MT_TRACKING_ID >= 0 only")
 	}
 }
+
+func TestSwipeRight(t *testing.T) {
+	if !swipeRight(100, 400, 400, 420) {
+		t.Fatal("clear right swipe")
+	}
+	if swipeRight(400, 400, 100, 400) {
+		t.Fatal("left swipe must not rotate")
+	}
+	if swipeRight(100, 400, 180, 400) {
+		t.Fatal("short move is a tap, not swipe")
+	}
+	if swipeRight(100, 100, 300, 500) {
+		t.Fatal("mostly vertical must not rotate")
+	}
+}

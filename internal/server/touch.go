@@ -21,6 +21,10 @@ const (
 	evKey            = 0x01
 	evAbs            = 0x03
 	btnTouch         = 0x14a
+	absX             = 0x00
+	absY             = 0x01
+	absMTPositionX   = 0x35
+	absMTPositionY   = 0x36
 	absMTTrackingID  = 0x39
 	tapDebounce      = 150 * time.Millisecond
 )
@@ -83,61 +87,93 @@ func touchDevices() []string {
 	return found
 }
 
+type touchEvent struct {
+	typ, code uint16
+	value     int32
+	at        time.Time
+}
+
+// swipeRight reports whether a touch from (x0,y0) to (x1,y1) is a
+// rightward swipe. Coordinates are raw device units (KT2 reports
+// roughly panel pixels).
+func swipeRight(x0, y0, x1, y1 int32) bool {
+	dx, dy := x1-x0, y1-y0
+	if dy < 0 {
+		dy = -dy
+	}
+	return dx > 120 && dx > dy*3/2
+}
+
 func (s *Server) touchLoop() {
 	devices := touchDevices()
 	if len(devices) == 0 {
-		log.Printf("tap gestures: no touch device found, disabled")
+		log.Printf("touch gestures: no touch device found, disabled")
 		return
 	}
-	log.Printf("tap gestures: 4 taps rotate 90deg CW, %d taps exit, on %v", s.cfg.TapExitCount, devices)
-	taps := make(chan time.Time, 16)
+	log.Printf("touch gestures: swipe right rotates 90deg CW, %d taps exit, on %v", s.cfg.TapExitCount, devices)
+	events := make(chan touchEvent, 64)
 	for _, dev := range devices {
-		go readTouchDevice(dev, taps)
+		go readTouchDevice(dev, events)
 	}
 	var times []time.Time
-	var last time.Time
-	var rotateTimer <-chan time.Time
+	var lastTap time.Time
+	var down bool
+	var x0, y0, x1, y1 int32
+	var havePos bool
 	for {
 		select {
 		case <-s.done:
 			return
-		case <-rotateTimer:
-			// 4 taps and no 5th followed: rotate.
-			rotateTimer = nil
-			times = nil
-			s.mu.Lock()
-			s.rotation = (s.rotation + 90) % 360
-			rot := s.rotation
-			s.mu.Unlock()
-			log.Printf("tap gestures: rotate to %ddeg", rot)
-			s.paint(true)
-		case t := <-taps:
-			if !last.IsZero() && t.Sub(last) < tapDebounce {
-				continue
-			}
-			last = t
-			cutoff := t.Add(-s.cfg.TapExitWindow)
-			kept := times[:0]
-			for _, prev := range times {
-				if prev.After(cutoff) {
-					kept = append(kept, prev)
-				}
-			}
-			times = append(kept, t)
+		case ev := <-events:
 			switch {
-			case len(times) >= s.cfg.TapExitCount:
-				log.Printf("tap gestures: %d taps, exiting", s.cfg.TapExitCount)
-				s.shutdown("tap-exit")
-				return
-			case len(times) == s.cfg.TapExitCount-1:
-				// Wait briefly: a 5th tap means exit, not rotate.
-				rotateTimer = time.After(700 * time.Millisecond)
+			case ev.typ == evAbs && (ev.code == absMTPositionX || ev.code == absX):
+				x1 = ev.value
+				if down && !havePos {
+					x0, havePos = x1, true
+				}
+			case ev.typ == evAbs && (ev.code == absMTPositionY || ev.code == absY):
+				y1 = ev.value
+				if down && y0 == 0 {
+					y0 = y1
+				}
+			case isTapEvent(ev.typ, ev.code, ev.value):
+				down, havePos = true, false
+				x0, y0 = x1, y1
+				if !lastTap.IsZero() && ev.at.Sub(lastTap) < tapDebounce {
+					continue
+				}
+				lastTap = ev.at
+				cutoff := ev.at.Add(-s.cfg.TapExitWindow)
+				kept := times[:0]
+				for _, prev := range times {
+					if prev.After(cutoff) {
+						kept = append(kept, prev)
+					}
+				}
+				times = append(kept, ev.at)
+				if len(times) >= s.cfg.TapExitCount {
+					log.Printf("touch gestures: %d taps, exiting", s.cfg.TapExitCount)
+					s.shutdown("tap-exit")
+					return
+				}
+			case (ev.typ == evKey && ev.code == btnTouch && ev.value == 0) ||
+				(ev.typ == evAbs && ev.code == absMTTrackingID && ev.value == -1):
+				if down && swipeRight(x0, y0, x1, y1) {
+					times = nil // a swipe is not part of a tap sequence
+					s.mu.Lock()
+					s.rotation = (s.rotation + 90) % 360
+					rot := s.rotation
+					s.mu.Unlock()
+					log.Printf("touch gestures: swipe right dx=%d, rotate to %ddeg", x1-x0, rot)
+					s.paint(true)
+				}
+				down = false
 			}
 		}
 	}
 }
 
-func readTouchDevice(path string, taps chan<- time.Time) {
+func readTouchDevice(path string, events chan<- touchEvent) {
 	f, err := os.Open(path)
 	if err != nil {
 		log.Printf("tap-exit: cannot open %s: %v", path, err)
@@ -159,11 +195,9 @@ func readTouchDevice(path string, taps chan<- time.Time) {
 		typ := binary.LittleEndian.Uint16(buf[typeOff:])
 		code := binary.LittleEndian.Uint16(buf[typeOff+2:])
 		value := int32(binary.LittleEndian.Uint32(buf[typeOff+4:]))
-		if isTapEvent(typ, code, value) {
-			select {
-			case taps <- time.Now():
-			default:
-			}
+		select {
+		case events <- touchEvent{typ: typ, code: code, value: value, at: time.Now()}:
+		default:
 		}
 	}
 }
