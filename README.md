@@ -119,7 +119,8 @@ Claude Code（本機 hooks）───────────────┼─
    python3 client/kindle_face.py muse done "report ready"
    ```
    或瀏覽器開 `http://192.168.1.50:8765/` 用圖形控制台。
-4. 停止：KUAL → Agent Face → Stop，或點 `AgentFace-Stop`，
+4. 停止：**連點畫面 5 下**（3 秒內）即可結束並恢復 Kindle 介面；
+   或 KUAL → Agent Face → Stop，或點 `AgentFace-Stop`，
    或 `python3 client/kindle_face.py --exit`；Kindle 介面會自動恢復。
 
 ### USB 連線控制（不用 Wi-Fi）

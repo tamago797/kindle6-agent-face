@@ -27,6 +27,8 @@ ANIMATE_SECONDS=6
 # 啟動時停掉 Kindle 閱讀介面，避免它把表情蓋掉；停止時自動恢復。
 # 若你的韌體停掉 framework 後 Wi-Fi 會斷，改成 0。
 STOP_FRAMEWORK=1
+# Tap the screen this many times quickly to exit (0 = off).
+TAP_EXIT=5
 
 # 防止自動休眠蓋掉畫面（插電當桌上表情牌時建議 1）
 PREVENT_SCREENSAVER=1

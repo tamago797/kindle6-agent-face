@@ -28,7 +28,7 @@ import (
 	"github.com/tamago797/kindle6-agent-face/internal/face"
 )
 
-const Version = "1.1.0"
+const Version = "1.2.0"
 
 // Config is populated from AGENTFACE_* environment variables (set by
 // start.sh from agentface.conf) so the same binary works on every model.
@@ -45,6 +45,8 @@ type Config struct {
 	TmpDir        string
 	CommandFile   string        // USB command file to poll; "" disables
 	CommandPoll   time.Duration // USB command poll interval, default 2s
+	TapExitCount  int           // taps to exit; 0 disables, default 5
+	TapExitWindow time.Duration // tap gesture window, default 3s
 }
 
 func ConfigFromEnv() Config {
@@ -59,7 +61,14 @@ func ConfigFromEnv() Config {
 		TmpDir:       envOr("AGENTFACE_TMPDIR", os.TempDir()),
 		AnimateEvery: 6 * time.Second,
 		CommandFile:  envOr("AGENTFACE_COMMAND_FILE", "/mnt/us/extensions/agentface/command.json"),
-		CommandPoll:  2 * time.Second,
+		CommandPoll:   2 * time.Second,
+		TapExitCount:  5,
+		TapExitWindow: 3 * time.Second,
+	}
+	if v := os.Getenv("AGENTFACE_TAP_EXIT"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			c.TapExitCount = n
+		}
 	}
 	if v := os.Getenv("AGENTFACE_COMMAND_POLL_SECONDS"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n > 0 {
@@ -210,6 +219,9 @@ func (s *Server) Run() error {
 	if s.cfg.CommandFile != "" {
 		log.Printf("usb command file: %s (poll %s)", s.cfg.CommandFile, s.cfg.CommandPoll)
 		go s.commandLoop()
+	}
+	if s.cfg.TapExitCount > 0 {
+		go s.touchLoop()
 	}
 	s.httpSrv = &http.Server{
 		Addr:              s.cfg.Addr,
@@ -516,7 +528,14 @@ func (s *Server) handleBrightness(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleExit(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "bye": true})
-	go func() {
+	go s.shutdown("http /exit")
+}
+
+// shutdown stops the daemon and restores the Kindle UI (shared by
+// POST /exit and the tap-to-exit gesture).
+func (s *Server) shutdown(reason string) {
+	log.Printf("shutting down: %s", reason)
+	func() {
 		time.Sleep(300 * time.Millisecond)
 		close(s.done)
 		if s.cfg.RestoreCmd != "" {
