@@ -28,7 +28,7 @@ import (
 	"github.com/tamago797/kindle6-agent-face/internal/face"
 )
 
-const Version = "1.3.0"
+const Version = "1.4.0"
 
 // Config is populated from AGENTFACE_* environment variables (set by
 // start.sh from agentface.conf) so the same binary works on every model.
@@ -148,6 +148,7 @@ type Server struct {
 	st        state
 	frame     int
 	weather   []string
+	rotation  int // 0/90/180/270 clockwise, 4-tap gesture
 	lastPNG   []byte
 	displayer string // resolved: fbink | eips | none
 	fbink     string
@@ -277,11 +278,16 @@ func (s *Server) animateLoop() {
 // paint renders the current state and pushes it to the panel.
 func (s *Server) paint(full bool) error {
 	s.mu.Lock()
+	w, h := s.cfg.Width, s.cfg.Height
+	if s.rotation == 90 || s.rotation == 270 {
+		w, h = h, w // render landscape, rotate into the portrait panel
+	}
 	img := face.Render(face.Options{
-		Width: s.cfg.Width, Height: s.cfg.Height,
+		Width: w, Height: h,
 		Agent: s.st.Agent, State: s.st.State, Message: s.st.Message, Frame: s.frame,
 		Weather: s.weather,
 	})
+	img = rotateGray(img, s.rotation)
 	s.mu.Unlock()
 	return s.show(img, full)
 }

@@ -86,24 +86,52 @@ func touchDevices() []string {
 func (s *Server) touchLoop() {
 	devices := touchDevices()
 	if len(devices) == 0 {
-		log.Printf("tap-exit: no touch device found, disabled")
+		log.Printf("tap gestures: no touch device found, disabled")
 		return
 	}
-	log.Printf("tap-exit: %d taps within %s on %v exits", s.cfg.TapExitCount, s.cfg.TapExitWindow, devices)
-	counter := &tapCounter{need: s.cfg.TapExitCount, window: s.cfg.TapExitWindow}
+	log.Printf("tap gestures: 4 taps rotate 90deg CW, %d taps exit, on %v", s.cfg.TapExitCount, devices)
 	taps := make(chan time.Time, 16)
 	for _, dev := range devices {
 		go readTouchDevice(dev, taps)
 	}
+	var times []time.Time
+	var last time.Time
+	var rotateTimer <-chan time.Time
 	for {
 		select {
 		case <-s.done:
 			return
+		case <-rotateTimer:
+			// 4 taps and no 5th followed: rotate.
+			rotateTimer = nil
+			times = nil
+			s.mu.Lock()
+			s.rotation = (s.rotation + 90) % 360
+			rot := s.rotation
+			s.mu.Unlock()
+			log.Printf("tap gestures: rotate to %ddeg", rot)
+			s.paint(true)
 		case t := <-taps:
-			if counter.add(t) {
-				log.Printf("tap-exit: %d taps, exiting", s.cfg.TapExitCount)
+			if !last.IsZero() && t.Sub(last) < tapDebounce {
+				continue
+			}
+			last = t
+			cutoff := t.Add(-s.cfg.TapExitWindow)
+			kept := times[:0]
+			for _, prev := range times {
+				if prev.After(cutoff) {
+					kept = append(kept, prev)
+				}
+			}
+			times = append(kept, t)
+			switch {
+			case len(times) >= s.cfg.TapExitCount:
+				log.Printf("tap gestures: %d taps, exiting", s.cfg.TapExitCount)
 				s.shutdown("tap-exit")
 				return
+			case len(times) == s.cfg.TapExitCount-1:
+				// Wait briefly: a 5th tap means exit, not rotate.
+				rotateTimer = time.After(700 * time.Millisecond)
 			}
 		}
 	}
