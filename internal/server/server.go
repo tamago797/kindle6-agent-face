@@ -28,7 +28,7 @@ import (
 	"github.com/tamago797/kindle6-agent-face/internal/face"
 )
 
-const Version = "1.2.0"
+const Version = "1.3.0"
 
 // Config is populated from AGENTFACE_* environment variables (set by
 // start.sh from agentface.conf) so the same binary works on every model.
@@ -47,6 +47,9 @@ type Config struct {
 	CommandPoll   time.Duration // USB command poll interval, default 2s
 	TapExitCount  int           // taps to exit; 0 disables, default 5
 	TapExitWindow time.Duration // tap gesture window, default 3s
+	WeatherLat    float64       // forecast location; WeatherOff disables
+	WeatherLon    float64
+	WeatherOff    bool
 }
 
 func ConfigFromEnv() Config {
@@ -64,6 +67,15 @@ func ConfigFromEnv() Config {
 		CommandPoll:   2 * time.Second,
 		TapExitCount:  5,
 		TapExitWindow: 3 * time.Second,
+		WeatherLat:    22.62, // Kaohsiung
+		WeatherLon:    120.31,
+		WeatherOff:    os.Getenv("AGENTFACE_WEATHER") == "0",
+	}
+	if v := os.Getenv("AGENTFACE_WEATHER_LAT"); v != "" {
+		c.WeatherLat, _ = strconv.ParseFloat(v, 64)
+	}
+	if v := os.Getenv("AGENTFACE_WEATHER_LON"); v != "" {
+		c.WeatherLon, _ = strconv.ParseFloat(v, 64)
 	}
 	if v := os.Getenv("AGENTFACE_TAP_EXIT"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil {
@@ -135,6 +147,7 @@ type Server struct {
 	mu        sync.Mutex // guards st, frame, display calls
 	st        state
 	frame     int
+	weather   []string
 	lastPNG   []byte
 	displayer string // resolved: fbink | eips | none
 	fbink     string
@@ -223,6 +236,9 @@ func (s *Server) Run() error {
 	if s.cfg.TapExitCount > 0 {
 		go s.touchLoop()
 	}
+	if !s.cfg.WeatherOff {
+		go s.weatherLoop()
+	}
 	s.httpSrv = &http.Server{
 		Addr:              s.cfg.Addr,
 		Handler:           s.Handler(),
@@ -264,6 +280,7 @@ func (s *Server) paint(full bool) error {
 	img := face.Render(face.Options{
 		Width: s.cfg.Width, Height: s.cfg.Height,
 		Agent: s.st.Agent, State: s.st.State, Message: s.st.Message, Frame: s.frame,
+		Weather: s.weather,
 	})
 	s.mu.Unlock()
 	return s.show(img, full)

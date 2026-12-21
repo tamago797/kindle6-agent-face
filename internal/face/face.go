@@ -71,7 +71,8 @@ type Options struct {
 	Agent         string
 	State         string
 	Message       string
-	Frame         int // animation frame counter (blink / dots)
+	Frame         int      // animation frame counter (blink / dots)
+	Weather       []string // footer lines, e.g. today/tomorrow forecast
 }
 
 // Render draws one full-screen face frame.
@@ -195,11 +196,27 @@ func Render(o Options) *image.Gray {
 	if msg := strings.TrimSpace(o.Message); msg != "" {
 		msgScale := maxInt(2, int(u*0.62))
 		maxChars := (w - int(u*14)) / (6 * msgScale)
-		lines := WrapText(msg, maxChars, 3)
+		maxLines := 3
+		if len(o.Weather) > 0 {
+			maxLines = 2 // leave room for the weather footer
+		}
+		lines := WrapText(msg, maxChars, maxLines)
 		y := int(float64(h) * 0.80)
 		for _, ln := range lines {
 			DrawTextCentered(img, w/2, y, msgScale, ln, Black)
 			y += 10 * msgScale
+		}
+	}
+
+	// Weather footer (today / tomorrow).
+	if len(o.Weather) > 0 {
+		sepY := int(float64(h) * 0.895)
+		line(img, float64(inset)+u*4, float64(sepY), float64(w-inset)-u*4, float64(sepY), maxInt(2, thick/2), Black)
+		wScale := maxInt(2, int(u*0.58))
+		y := int(float64(h) * 0.912)
+		for _, ln := range o.Weather {
+			DrawTextCentered(img, w/2, y, wScale, ln, Black)
+			y += 10 * wScale
 		}
 	}
 	return img
