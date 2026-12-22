@@ -28,7 +28,7 @@ import (
 	"github.com/tamago797/kindle6-agent-face/internal/face"
 )
 
-const Version = "1.5.0"
+const Version = "1.5.1"
 
 // Config is populated from AGENTFACE_* environment variables (set by
 // start.sh from agentface.conf) so the same binary works on every model.
@@ -50,6 +50,7 @@ type Config struct {
 	WeatherLat    float64       // forecast location; WeatherOff disables
 	WeatherLon    float64
 	WeatherOff    bool
+	FullEvery     int // force full refresh every N updates (ghosting); 0 = only when asked
 }
 
 func ConfigFromEnv() Config {
@@ -70,6 +71,12 @@ func ConfigFromEnv() Config {
 		WeatherLat:    22.62, // Kaohsiung
 		WeatherLon:    120.31,
 		WeatherOff:    os.Getenv("AGENTFACE_WEATHER") == "0",
+		FullEvery:     5,
+	}
+	if v := os.Getenv("AGENTFACE_FULL_REFRESH_EVERY"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			c.FullEvery = n
+		}
 	}
 	if v := os.Getenv("AGENTFACE_WEATHER_LAT"); v != "" {
 		c.WeatherLat, _ = strconv.ParseFloat(v, 64)
@@ -149,6 +156,7 @@ type Server struct {
 	frame     int
 	weather   []string
 	rotation  int // 0/90/180/270 clockwise, swipe-right gesture
+	updates   int // display updates since start, for full-refresh cadence
 	lastPNG   []byte
 	displayer string // resolved: fbink | eips | none
 	fbink     string
@@ -267,9 +275,8 @@ func (s *Server) animateLoop() {
 			if animated {
 				s.mu.Lock()
 				s.frame++
-				full := s.frame%10 == 0 // periodic full refresh clears ghosting
 				s.mu.Unlock()
-				s.paint(full)
+				s.paint(false) // show() forces full refresh every FullEvery updates
 			}
 		}
 	}
@@ -299,6 +306,10 @@ func (s *Server) show(img image.Image, full bool) error {
 	}
 	s.mu.Lock()
 	s.lastPNG = buf.Bytes()
+	s.updates++
+	if s.cfg.FullEvery > 0 && s.updates%s.cfg.FullEvery == 0 {
+		full = true // periodic full refresh clears e-ink ghosting
+	}
 	s.mu.Unlock()
 	if s.displayer == "none" {
 		return nil

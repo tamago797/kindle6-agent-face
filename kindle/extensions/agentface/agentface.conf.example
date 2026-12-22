@@ -33,6 +33,8 @@ TAP_EXIT=5
 WEATHER=1
 WEATHER_LAT=22.62
 WEATHER_LON=120.31
+# Force a full e-ink refresh every N screen updates (ghosting).
+FULL_REFRESH_EVERY=5
 
 # 防止自動休眠蓋掉畫面（插電當桌上表情牌時建議 1）
 PREVENT_SCREENSAVER=1
